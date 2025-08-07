@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en" class="min-h-screen">
+<head>
+  <meta charset="UTF-8" />
+  <title>Video Semantics Analyzer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            inter: ['Inter', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .progress-bar-animated {
+      background: linear-gradient(90deg, #3b82f6, #06b6d4, #3b82f6);
+      background-size: 200% 100%;
+      animation: gradientSlide 1.5s linear infinite;
+    }
+    @keyframes gradientSlide {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-gray-100 to-white dark:from-gray-900 dark:to-gray-800 text-gray-800 dark:text-gray-100 cursor-default">
+  <div class="max-w-6xl mx-auto px-6 py-12">
+    <div class="text-center mb-12">
+      <h1 class="text-5xl font-extrabold text-blue-600 dark:text-blue-400">Video Semantics Analyzer</h1>
+      <p class="mt-3 text-lg text-gray-600 dark:text-gray-300">Summarize and analyze sentiment from uploaded videos</p>
+    </div>
+
+    <div class="bg-white/60 dark:bg-gray-900/60 backdrop-blur-md rounded-3xl p-8 border border-gray-200 dark:border-gray-700 shadow-xl">
+      <div class="grid md:grid-cols-2 gap-6">
+        <!-- Left -->
+        <div>
+          <label class="block mb-2 text-lg font-semibold text-gray-700 dark:text-gray-300">Upload a video</label>
+          <input id="videoInput" type="file" accept="video/*"
+            class="w-full text-sm bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+
+          <div class="mt-6">
+            <label class="block mb-2 text-lg font-semibold text-gray-700 dark:text-gray-300">Select Summary Model</label>
+            <select id="summaryType"
+              class="w-full text-sm bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="smolvlm2">SmolVLM2-2.2B Only</option>
+              <option value="smol500m">SmolVLM2-500M Only</option>
+              <option value="blip">BLIP Only</option>
+            </select>
+          </div>
+
+          <div class="mt-6">
+            <label class="block mb-2 text-lg font-semibold text-gray-700 dark:text-gray-300">Select Sentiment Model</label>
+            <select id="sentimentType"
+              class="w-full text-sm bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="xclip">XCLIP Sentiment</option>
+              <option value="videomae">VideoMAE Sentiment</option>
+            </select>
+          </div>
+
+          <div class="mt-6 flex justify-center">
+            <button id="analyzeBtn"
+              class="transition-all duration-300 ease-in-out bg-blue-600 hover:bg-blue-700 text-white text-md font-semibold py-2 px-6 rounded-xl shadow-lg hover:scale-105 focus:ring-2 focus:ring-blue-400">
+              Analyze Video
+            </button>
+          </div>
+
+          <div id="progressBarContainer" class="w-full mt-6 hidden">
+            <div class="w-full bg-gray-200 dark:bg-gray-700 h-3 rounded-full overflow-hidden">
+              <div class="progress-bar-animated h-full w-1/2 rounded-full"></div>
+            </div>
+            <p class="text-center text-sm text-gray-500 mt-2">Processing...</p>
+          </div>
+        </div>
+
+        <!-- Right -->
+        <div id="videoPreviewContainer" class="hidden">
+          <label class="block mb-2 text-lg font-semibold text-gray-700 dark:text-gray-300">Video Preview</label>
+          <video id="videoPreview" controls class="w-full rounded-xl shadow-md ring-2 ring-blue-400"></video>
+          <div class="mt-6">
+            <h3 class="text-md font-semibold text-gray-700 dark:text-gray-300 mb-2">Model Timings (seconds)</h3>
+            <ul id="timingBars" class="space-y-2"></ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mt-12">
+      <div class="bg-white/60 dark:bg-gray-900/60 backdrop-blur-md p-6 rounded-2xl shadow-lg border border-gray-200 dark:border-gray-700">
+        <h2 class="text-xl font-bold text-blue-600 dark:text-blue-400 mb-4">Video Summary</h2>
+        <pre id="summaryOutput" class="whitespace-pre-wrap text-sm text-gray-700 dark:text-gray-200 min-h-[120px]"></pre>
+      </div>
+
+      <div class="bg-white/60 dark:bg-gray-900/60 backdrop-blur-md p-6 rounded-2xl shadow-lg border border-gray-200 dark:border-gray-700">
+        <h2 class="text-xl font-bold text-blue-600 dark:text-blue-400 mb-4">Sentiment Analysis</h2>
+        <pre id="sentimentOutput" class="whitespace-pre-wrap text-sm text-gray-700 dark:text-gray-200 min-h-[120px]"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const videoInput = document.getElementById('videoInput');
+    const preview = document.getElementById('videoPreview');
+    const previewContainer = document.getElementById('videoPreviewContainer');
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    const summaryType = document.getElementById('summaryType');
+    const sentimentType = document.getElementById('sentimentType');
+    const progress = document.getElementById('progressBarContainer');
+    const summaryOut = document.getElementById('summaryOutput');
+    const sentimentOut = document.getElementById('sentimentOutput');
+    const timingBars = document.getElementById('timingBars');
+
+    videoInput.onchange = () => {
+      const file = videoInput.files[0];
+      if (file) {
+        preview.src = URL.createObjectURL(file);
+        previewContainer.classList.remove('hidden');
+      }
+    };
+
+    analyzeBtn.onclick = async () => {
+      if (!videoInput.files[0]) return alert("Please select a video.");
+      summaryOut.textContent = sentimentOut.textContent = "";
+      timingBars.innerHTML = "";
+      progress.classList.remove('hidden');
+
+      const fd = new FormData();
+      fd.append('video', videoInput.files[0]);
+      fd.append('summary_type', summaryType.value);
+      fd.append('sentiment_type', sentimentType.value);
+
+      try {
+        const response = await fetch('/analyze', { method: 'POST', body: fd });
+        if (!response.ok) throw new Error(await response.text());
+        const data = await response.json();
+
+        summaryOut.innerHTML = data.summary
+          .split('\n')
+          .map(line => `<div class="whitespace-pre-wrap break-words">${line}</div>`)
+          .join('');
+
+        sentimentOut.textContent = data.sentiment;
+
+        timingBars.innerHTML = Object.entries(data.timings).map(([label, time]) => `
+          <li>
+            <div class="flex justify-between text-sm mb-1">
+              <span class="text-gray-600 dark:text-gray-300">${label}</span>
+              <span class="text-gray-500">${time.toFixed(2)}s</span>
+            </div>
+            <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5 overflow-hidden">
+              <div class="bg-blue-500 h-2.5 rounded-full" style="width: ${Math.min(time * 10, 100)}%"></div>
+            </div>
+          </li>
+        `).join("\n");
+
+      } catch (err) {
+        alert("Error: " + err.message);
+      } finally {
+        progress.classList.add('hidden');
+      }
+    };
+  </script>
+</body>
+</html>
